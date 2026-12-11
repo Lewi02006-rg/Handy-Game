@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#3a8de0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Sky Dash</title>
+<meta name="claude:search" content="Sky Dash ist ein 3D-Endlos-Runner fürs Handy: Ein kleiner Roboter rennt über schwebende Himmelsinseln, man wischt zum Spurwechsel, Springen und Rutschen. Münzen, Combos, Power-ups wie Magnet, Schild und Jetpack, Missionen, Shop mit Upgrades und Skins sowie ein Tag-Nacht-Wechsel. Ähnlich wie bekannte Lauf-Spiele, mit eigenen Low-Poly-Modellen aus Blender.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.min.js", "three/addons/": "./vendor/addons/" } }
+</script>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<!-- Laden -->
+<div id="loading" class="screen show">
+  <div class="logo">Sky<span>Dash</span></div>
+  <div class="bar"><i id="loadbar"></i></div>
+  <p id="loadtxt">Lade Himmelsinseln…</p>
+</div>
+
+<!-- HUD -->
+<div id="hud" class="hidden">
+  <div class="hud-top">
+    <div class="hud-left">
+      <div id="score">0</div>
+      <div class="hud-sub"><span id="dist">0 m</span><b id="mult">x1</b></div>
+    </div>
+    <div class="hud-right">
+      <div class="pill"><i class="ic-coin"></i><span id="hudCoins">0</span></div>
+      <div class="pill"><i class="ic-gem"></i><span id="hudGems">0</span></div>
+      <button id="pauseBtn" class="round" aria-label="Pause"><svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg></button>
+    </div>
+  </div>
+  <div id="powers"></div>
+  <div id="combo"></div>
+  <div id="pop"></div>
+  <div id="hint">Wische <b>←</b> <b>→</b> zum Ausweichen · <b>↑</b> springen · <b>↓</b> rutschen</div>
+</div>
+
+<!-- Menü -->
+<div id="menu" class="screen">
+  <div class="menu-top">
+    <div class="pill big"><i class="ic-coin"></i><span id="menuCoins">0</span></div>
+    <div class="pill big"><i class="ic-gem"></i><span id="menuGems">0</span></div>
+    <button id="settingsBtn" class="round" aria-label="Einstellungen"><svg viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm8.9 4.6-.1-2.2 2-1.6-2-3.4-2.4.8-1.8-1.1L16 3h-4l-.6 2.5-1.8 1.1-2.4-.8-2 3.4 2 1.6-.1 2.2-2 1.6 2 3.4 2.4-.8 1.8 1.1L12 21h4l.6-2.5 1.8-1.1 2.4.8 2-3.4-2-1.6Z" transform="translate(-2 0)"/></svg></button>
+  </div>
+  <div class="menu-title">
+    <div class="logo">Sky<span>Dash</span></div>
+    <p class="tagline">Renn über die Wolken. So weit du kannst.</p>
+  </div>
+  <div class="menu-bottom">
+    <div class="best">Rekord <b id="menuBest">0</b></div>
+    <button id="playBtn" class="btn primary">Spielen</button>
+    <div class="row">
+      <button id="missionsBtn" class="btn">Missionen <b id="menuMult" class="badge">x1</b></button>
+      <button id="shopBtn" class="btn">Shop</button>
+    </div>
+  </div>
+</div>
+
+<!-- Allgemeines Fenster (Shop, Missionen, Einstellungen, Tagesbonus) -->
+<div id="panelWrap" class="modal">
+  <div class="panel">
+    <div class="panel-head"><h2 id="panelTitle"></h2><button id="panelClose" class="round" aria-label="Schließen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" stroke-width="3" stroke-linecap="round"/></svg></button></div>
+    <div id="panelTabs" class="tabs"></div>
+    <div id="panelBody"></div>
+  </div>
+</div>
+
+<!-- Wiederbeleben -->
+<div id="revive" class="modal">
+  <div class="panel small center">
+    <h2>Weiterlaufen?</h2>
+    <div class="ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" class="bg"/><circle id="reviveRing" cx="50" cy="50" r="44" class="fg"/></svg><span id="reviveCount">5</span></div>
+    <button id="reviveBtn" class="btn primary">Weiter für <i class="ic-gem"></i> <b id="reviveCost">1</b></button>
+    <button id="reviveSkip" class="btn ghost">Nein danke</button>
+  </div>
+</div>
+
+<!-- Game Over -->
+<div id="over" class="modal">
+  <div class="panel center">
+    <div id="overNew" class="newbest">Neuer Rekord!</div>
+    <div class="over-label">Punkte</div>
+    <div id="overScore" class="over-score">0</div>
+    <div class="over-stats">
+      <div><i class="ic-coin"></i><b id="overCoins">0</b></div>
+      <div><span class="lbl">Strecke</span><b id="overDist">0 m</b></div>
+      <div><span class="lbl">Rekord</span><b id="overBest">0</b></div>
+    </div>
+    <div id="overMissions" class="mission-list compact"></div>
+    <button id="againBtn" class="btn primary">Nochmal</button>
+    <div class="row">
+      <button id="homeBtn" class="btn">Menü</button>
+      <button id="overShopBtn" class="btn">Shop</button>
+    </div>
+  </div>
+</div>
+
+<!-- Pause -->
+<div id="pause" class="modal">
+  <div class="panel small center">
+    <h2>Pause</h2>
+    <div id="pauseMissions" class="mission-list compact"></div>
+    <button id="resumeBtn" class="btn primary">Weiter</button>
+    <button id="quitBtn" class="btn">Lauf beenden</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script type="module" src="src/game.js"></script>
+</body>
+</html>
