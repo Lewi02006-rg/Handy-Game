@@ -1136,12 +1136,39 @@ function frame(now) {
 }
 
 // ---------------- Start ----------------
+// Lädt die GLB-Datei; wo ein Host .glb nicht ausliefert, dieselben Bytes als Base64 in JSON.
+async function fetchWithProgress(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(url + ' ' + res.status);
+  const total = +res.headers.get('content-length') || 0;
+  if (!res.body || !total) return new Uint8Array(await res.arrayBuffer());
+  const reader = res.body.getReader(), out = new Uint8Array(total);
+  let got = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    out.set(value, got); got += value.length;
+    $('loadbar').style.width = (got / total * 90) + '%';
+  }
+  return out.subarray(0, got);
+}
+async function loadModelBytes() {
+  try {
+    const b = await fetchWithProgress('assets/skydash.glb');
+    if (b[0] === 0x67 && b[1] === 0x6c && b[2] === 0x54 && b[3] === 0x46) return b.slice().buffer;
+  } catch (e) { /* weiter mit JSON */ }
+  const j = JSON.parse(new TextDecoder().decode(await fetchWithProgress('assets/skydash-glb.json')));
+  const bin = atob(j.glb), out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out.buffer;
+}
+
 async function boot() {
   applyQuality(save.quality === 'low' ? 'low' : 'high');
   const loader = new GLTFLoader();
   let gltf;
   try {
-    gltf = await loader.loadAsync('assets/skydash.glb', e => { if (e.total) $('loadbar').style.width = (e.loaded / e.total * 90) + '%'; });
+    gltf = await loader.parseAsync(await loadModelBytes(), './');
   } catch (err) {
     $('loadtxt').textContent = 'Laden fehlgeschlagen – bitte neu laden.';
     console.error(err); return;
