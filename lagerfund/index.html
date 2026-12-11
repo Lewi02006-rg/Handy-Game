@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#07090f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Lagerfund</title>
+<meta name="claude:search" content="Lagerfund ist ein 3D-Handyspiel über Lagerraum-Auktionen: Man besichtigt nachts verlassene Lagerabteile mit der Taschenlampe, bietet live gegen KI-Bieter, bricht Kisten, Koffer, Truhen und Tresore auf und findet über 30 Gegenstände in fünf Seltenheitsstufen. Danach Gutachten, Feilschen beim Verkauf, Sammelbuch mit Set-Boni, Upgrades und vier Stadtbezirke.">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.min.js", "three/addons/": "./vendor/addons/" } }
+</script>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="vignette"></div>
+<div id="tags"></div>
+<div id="floaters"></div>
+
+<!-- Laden -->
+<div id="loading" class="screen show">
+  <div class="logo"><span>LAGER</span><b>FUND</b></div>
+  <div class="bar"><i id="loadbar"></i></div>
+  <p id="loadtxt">Schließe das Tor auf…</p>
+</div>
+
+<!-- Obere Leiste -->
+<div id="topbar" class="hidden">
+  <div class="money"><i class="ic-cash"></i><span id="money">0 €</span></div>
+  <div class="lvl"><div class="lvl-ring"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" class="bg"/><circle id="xpRing" cx="20" cy="20" r="17" class="fg"/></svg><b id="lvl">1</b></div><div class="lvl-txt"><small>Ruf</small><span id="lvlName">Anfänger</span></div></div>
+  <button id="settingsBtn" class="round" aria-label="Einstellungen"><svg viewBox="0 0 24 24"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-1.7-1L15 3h-4l-.4 2.6a7 7 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 1.7 1L11 21h4l.4-2.6a7 7 0 0 0 1.7-1l2.4 1 2-3.4-2-1.6ZM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z"/></svg></button>
+</div>
+
+<!-- Hof / Hauptmenü -->
+<div id="hub" class="screen">
+  <div class="hub-title">
+    <div class="day" id="dayLbl">Tag 1</div>
+    <div class="logo"><span>LAGER</span><b>FUND</b></div>
+    <p class="tagline">Ersteigern. Aufbrechen. Reich werden.</p>
+    <div id="trendLbl" class="trend hidden"></div>
+  </div>
+  <div class="hub-bottom">
+    <button id="auctionBtn" class="btn primary big"><span>Auktionen</span><small id="auctionSub">3 Abteile heute</small></button>
+    <div class="row3">
+      <button id="invBtn" class="btn tile"><i class="ic ic-box"></i><span>Lager</span><small id="invSub">0/12</small></button>
+      <button id="bookBtn" class="btn tile"><i class="ic ic-book"></i><span>Sammlung</span><small id="bookSub">0/33</small></button>
+      <button id="upBtn" class="btn tile"><i class="ic ic-up"></i><span>Upgrades</span><small id="upSub">&nbsp;</small></button>
+    </div>
+  </div>
+</div>
+
+<!-- Besichtigung -->
+<div id="peekUI" class="hidden">
+  <div class="phase-head">
+    <small>Besichtigung · <span id="peekUnit">Abteil 117</span></small>
+    <h3 id="peekTitle">Leuchte ins Abteil!</h3>
+    <div class="timer"><i id="peekTimer"></i></div>
+  </div>
+  <div class="estimate">
+    <small>Dein Bauchgefühl</small>
+    <b id="estVal">? €</b>
+    <span id="estSub">0 Dinge entdeckt</span>
+  </div>
+  <div id="peekHint" class="hint">Wische über den Bildschirm, um die Taschenlampe zu bewegen</div>
+  <button id="peekSkip" class="btn ghost small">Zur Auktion</button>
+</div>
+
+<!-- Bieten -->
+<div id="bidUI" class="hidden">
+  <div class="phase-head compact">
+    <small id="bidUnit">Abteil 117 · Industriegebiet</small>
+    <div class="est-mini">Schätzung <b id="bidEst">?</b></div>
+  </div>
+  <div class="bid-panel">
+    <div id="callout" class="callout">Wer bietet?</div>
+    <div class="price-row">
+      <div><small>Aktuelles Gebot</small><div id="bidPrice" class="price">0 €</div></div>
+      <div class="leader"><small>Führt</small><b id="bidLeader">—</b></div>
+    </div>
+    <div class="call-bar"><i id="callBar"></i></div>
+    <div id="bidders" class="bidders"></div>
+    <div class="bid-actions">
+      <button id="bidOut" class="btn ghost">Aussteigen</button>
+      <button id="bidJump" class="btn">+<span id="jumpInc">125</span></button>
+      <button id="bidBtn" class="btn primary"><small>Bieten</small><b id="bidNext">0 €</b></button>
+    </div>
+  </div>
+</div>
+
+<!-- Ausräumen -->
+<div id="lootUI" class="hidden">
+  <div class="loot-bar">
+    <div><small>Bezahlt</small><b id="lootPaid">0 €</b></div>
+    <div><small>Fund</small><b id="lootFound">0 €</b></div>
+    <div class="profit"><small>Gewinn</small><b id="lootProfit">0 €</b></div>
+  </div>
+  <div id="lootHint" class="hint">Tippe auf Kisten, Koffer und Planen</div>
+  <div id="lootLeft" class="left-pill">5 übrig</div>
+  <button id="lootBack" class="round back hidden" aria-label="Zurück"><svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  <button id="lootDone" class="btn primary hidden">Abschließen</button>
+</div>
+
+<!-- Fund-Karte -->
+<div id="reveal" class="hidden">
+  <div class="card">
+    <div class="shine"></div>
+    <div id="revNew" class="new">NEU IM SAMMELBUCH</div>
+    <div id="revRarity" class="rarity">Episch</div>
+    <div id="revName" class="name">Jukebox</div>
+    <div id="revCond" class="cond">Zustand: Gut</div>
+    <div id="revVal" class="val">1.850 €</div>
+    <small class="tap">Tippen zum Einpacken</small>
+  </div>
+</div>
+
+<!-- Tresor-Minispiel -->
+<div id="safeUI" class="hidden">
+  <div class="safe-box">
+    <h3>Tresor knacken</h3>
+    <p>Tippe, wenn der Zeiger im <b>grünen Feld</b> ist</p>
+    <div class="dial">
+      <svg viewBox="-120 -120 240 240">
+        <circle r="104" class="dial-bg"/>
+        <path id="safeZone" class="zone" d=""/>
+        <g id="safeTicks"></g>
+        <line id="safeNeedle" x1="0" y1="0" x2="0" y2="-96" class="needle"/>
+        <circle r="14" class="hub"/>
+      </svg>
+      <div class="pins"><i id="pin0"></i><i id="pin1"></i><i id="pin2"></i></div>
+    </div>
+    <div class="lives">Fehlversuche <b id="safeMiss">0/3</b></div>
+    <button id="safeTap" class="btn primary big">STOPP</button>
+  </div>
+</div>
+
+<!-- Großes Fenster (Auktionen, Lager, Sammlung, Upgrades, Abschluss, Einstellungen) -->
+<div id="sheet" class="modal">
+  <div class="panel">
+    <div class="panel-head"><h2 id="sheetTitle"></h2><button id="sheetClose" class="round" aria-label="Schließen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" stroke-width="3" stroke-linecap="round"/></svg></button></div>
+    <div id="sheetTabs" class="tabs"></div>
+    <div id="sheetBody" class="panel-body"></div>
+    <div id="sheetFoot" class="panel-foot"></div>
+  </div>
+</div>
+
+<!-- Kleiner Dialog (Verkauf, Bestätigung) -->
+<div id="dialog" class="modal">
+  <div class="panel small">
+    <div id="dlgBody"></div>
+    <div id="dlgBtns" class="dlg-btns"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script type="module" src="src/game.js"></script>
+</body>
+</html>
